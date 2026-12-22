@@ -5,10 +5,32 @@
 </style></head><body>
 <div id="brand"><div class="kicker">ORIGINAL VR BUILDING PLAYGROUND</div><h1>CANOPY LAB</h1><p>BUILD YOUR WORLD. THEN CLIMB IT.</p></div>
 <div id="cross">+</div>
-<aside id="ui"><div class="kicker">CREATOR WORKSPACE / V0.1</div><h1>Map Editor</h1><div class="stats"><span id="count">0 objects</span><span id="score">0 / 5 orbs</span></div><h2>01 / Select a tool</h2><div class="grid" id="tools"></div><h2>02 / Change selected</h2><div class="grid" id="actions"></div><h2>03 / Save & share</h2><div class="grid" id="saves"></div><button id="play" class="btn main">▶ PLAYTEST MAP</button><button id="vr" class="btn main">◉ ENTER VR ON QUEST</button><p class="status" id="status">Select a tool, aim at the ground and click.</p><p class="help"><b>Quest:</b> trigger to place/select or click the floating palette; grip to move objects in edit mode and climb in play mode. Left thumbstick moves.<br><br><b>Desktop:</b> WASD move; right mouse drag look; left click place/select; P toggles playtest; Delete removes selected object; Ctrl+Z undo. VR requires HTTPS and Wolvic/another compatible browser.</p></aside>
+<aside id="ui"><div class="kicker">CREATOR WORKSPACE / V0.2</div><h1>Map Editor</h1><div class="stats"><span id="count">0 objects</span><span id="score">0 / 5 orbs</span></div><h2>01 / Select a tool</h2><div class="grid" id="tools"></div><h2>02 / Change selected</h2><div class="grid" id="actions"></div><h2>03 / Save & share</h2><div class="grid" id="saves"></div><button id="play" class="btn main">▶ PLAYTEST MAP</button><button id="vr" class="btn main">◉ ENTER VR ON QUEST</button><p class="status" id="status">Select a tool, aim at the ground and click.</p><p class="help"><b>Quest:</b> trigger to place/select or click the floating palette; grip to move objects in edit mode and climb in play mode. Left thumbstick moves.<br><br><b>Desktop:</b> WASD move; right mouse drag look; left click place/select; P toggles playtest; Delete removes selected object; Ctrl+Z undo. VR requires HTTPS and Wolvic/another compatible browser.</p></aside>
 <div id="tip">🦍 EDIT: select a building tool, then place objects. PLAY: grip nearby surfaces to pull and climb.</div><input id="file" type="file" accept=".json,application/json">
+<script>
+(function(){
+const report=message=>{const el=document.getElementById('status');if(el)el.textContent=message;const v=document.getElementById('diagnostics');if(v){v.hidden=false;v.textContent=message}};
+window.addEventListener('error',e=>report('Game error: '+(e.message||e.error?.message||'Unknown error')));
+window.addEventListener('unhandledrejection',e=>report('Game startup error: '+(e.reason?.message||String(e.reason))));
+setTimeout(()=>{if(!window.CANOPY_STARTED)report('3D engine has not started. Try Ctrl+Shift+R. A blocked engine download is a possible cause.')},15000);
+})();
+</script>
+<div id="diagnostics" hidden style="position:fixed;z-index:20;left:20px;bottom:80px;max-width:650px;padding:15px;background:#5a1b23;color:white;border:2px solid #ff8891;border-radius:12px;font:14px system-ui"></div>
 <script type="module">
-import * as T from 'https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.module.js';
+let T, engineError;
+for(const url of [
+ 'https://unpkg.com/three@0.160.1/build/three.module.js',
+ 'https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.1/three.module.js',
+ 'https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.module.js',
+ 'https://esm.sh/three@0.160.1'
+]){
+ try{T=await import(url);break}
+ catch(e){engineError=e;console.warn('[CANOPY] Host failed:',url,e)}
+}
+if(!T){
+ document.getElementById('status').textContent='Cannot download 3D engine. Try Edge without extensions. '+(engineError?.message||'');
+ throw new Error('All 3D engine CDNs failed');
+}
 const $=s=>document.querySelector(s),scene=new T.Scene(),cam=new T.PerspectiveCamera(72,innerWidth/innerHeight,.05,300),rig=new T.Group(),renderer=new T.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
 scene.background=new T.Color(0x85bdc4);scene.fog=new T.FogExp2(0x85bdc4,.009);renderer.setPixelRatio(Math.min(devicePixelRatio,1.4));renderer.setSize(innerWidth,innerHeight);renderer.xr.enabled=true;renderer.xr.setReferenceSpaceType('local-floor');renderer.outputColorSpace=T.SRGBColorSpace;document.body.prepend(renderer.domElement);
 scene.add(rig);rig.add(cam);rig.position.set(0,0,5);cam.position.set(0,1.65,0);scene.add(new T.HemisphereLight(0xe3ffff,0x355c4e,2.4));const sunlight=new T.DirectionalLight(0xffedc8,2.5);sunlight.position.set(-12,27,13);scene.add(sunlight);
@@ -94,4 +116,5 @@ for(const source of renderer.xr.getSession().inputSources){if(source.handedness!
 }else{const forward=new T.Vector3(-Math.sin(yaw),0,-Math.cos(yaw)),right=new T.Vector3(Math.cos(yaw),0,-Math.sin(yaw));const sp=dt*(keys.ShiftLeft?10:5);if(keys.KeyW)rig.position.addScaledVector(forward,sp);if(keys.KeyS)rig.position.addScaledVector(forward,-sp);if(keys.KeyA)rig.position.addScaledVector(right,-sp);if(keys.KeyD)rig.position.addScaledVector(right,sp);if(keys.Space)rig.position.y+=dt*3;if(keys.KeyC)rig.position.y=Math.max(0,rig.position.y-dt*3)}
 if(mode==='PLAY'){const p=cam.getWorldPosition(new T.Vector3());for(const o of orbs){if(o.visible){o.rotation.y+=dt;o.position.y+=Math.sin(performance.now()*.002)*dt*.02;if(o.position.distanceTo(p)<.85){o.visible=false;collected++;refresh();if(collected===orbs.length)note('Course complete! All orbs collected.')}}}}
 renderer.render(scene,cam)});
+window.CANOPY_STARTED=true;document.getElementById("status").textContent="Editor ready! Choose a tool.";
 </script></body></html>
